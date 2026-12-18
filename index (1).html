@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pump It</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#fff1c9;--ink:#2b1646;--card:#ffffff;--pink:#ff4f8b;--yellow:#ffc21a;--green:#1fae73;--line:rgba(43,22,70,.15)}
+@media (prefers-color-scheme:dark){:root{--bg:#25143a;--ink:#fff1d0;--card:#36204e;--line:rgba(255,241,208,.2)}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:"Baloo 2","Trebuchet MS",system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 14px 40px;text-align:center}
+h1{font-size:2.4rem;margin:6px 0 2px;letter-spacing:.5px}
+.sub{margin:0 0 16px;font-size:1.05rem}
+.card{background:var(--card);border:3px solid var(--ink);border-radius:22px;padding:18px;box-shadow:0 6px 0 var(--ink)}
+.hidden{display:none}
+.letter{font-size:5.5rem;font-weight:800;line-height:1;margin:6px 0 10px;color:var(--pink)}
+.ticks{display:flex;justify-content:space-between;font-weight:700;font-size:.9rem;padding:0 4px;opacity:.75}
+input[type=range]{width:100%;height:44px;accent-color:var(--pink)}
+button{font:inherit;font-weight:800;font-size:1.3rem;border:3px solid var(--ink);border-radius:16px;padding:14px 26px;margin:6px;cursor:pointer;background:var(--pink);color:#fff;box-shadow:0 5px 0 var(--ink);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button.alt{background:var(--yellow);color:#2b1646}
+button:active,button.down{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+button:focus-visible,input:focus-visible{outline:4px solid var(--green);outline-offset:3px}
+#stage{height:260px;display:flex;justify-content:center;align-items:center;gap:8px;overflow:hidden}
+.balloon{position:relative;border-radius:50% 50% 47% 47%;border:3px solid var(--ink);transition:width .04s linear,height .04s linear}
+.balloon::after{content:"";position:absolute;left:50%;bottom:-11px;width:12px;height:12px;background:inherit;border:3px solid var(--ink);border-top:0;border-left:0;transform:translateX(-50%) rotate(45deg)}
+.balloon::before{content:"";position:absolute;left:22%;top:16%;width:20%;height:14%;background:rgba(255,255,255,.65);border-radius:50%;transform:rotate(-30deg)}
+#b1{background:var(--pink)}#b2{background:var(--yellow)}
+.pop{animation:pop .4s ease-out forwards}
+@keyframes pop{40%{transform:scale(1.5)}100%{transform:scale(2);opacity:0}}
+.meter{height:18px;border:3px solid var(--ink);border-radius:12px;overflow:hidden;background:var(--bg)}
+#fill{height:100%;width:0;background:var(--green)}
+#hint{margin:12px 0 4px;font-size:1.05rem}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
+#modal.on{display:flex}
+.box{background:var(--card);border:3px solid var(--ink);border-radius:22px;padding:24px;max-width:380px;box-shadow:0 6px 0 var(--ink)}
+.box h2{font-size:2rem;margin:0 0 8px}
+.box p{font-size:1.1rem;margin:0 0 10px}
+@media (prefers-reduced-motion:reduce){.balloon{transition:none}.pop{animation:none;opacity:0}}
+</style>
+</head>
+<body>
+<main>
+<h1>Pump It</h1>
+<p class="sub">Pick a cup size, then pump the balloons to match it.</p>
+
+<section class="card" id="s1">
+  <div class="letter" id="letter" aria-live="polite">C</div>
+  <input id="slider" type="range" min="0" max="8" step="1" value="3" aria-label="Cup size">
+  <div class="ticks" aria-hidden="true"><span>AA</span><span>A</span><span>B</span><span>C</span><span>D</span><span>DD</span><span>E</span><span>F</span><span>G</span></div>
+  <button id="lock">Lock it in</button>
+</section>
+
+<section class="card hidden" id="s2">
+  <div id="stage"><div class="balloon" id="b1"></div><div class="balloon" id="b2"></div></div>
+  <div class="meter" aria-hidden="true"><div id="fill"></div></div>
+  <p id="hint"></p>
+  <button id="pump">Pump</button>
+  <button id="stop" class="alt">Stop</button>
+</section>
+</main>
+
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <div class="box"><h2 id="mt"></h2><p id="mb"></p><button id="again">Play again</button></div>
+</div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var CUPS=["AA","A","B","C","D","DD","E","F","G"];
+var BASE=30,STEP=8,START=20,MAX=120,MARGIN=3;
+var ROASTS=[
+ "Not even close, balloon boss!",
+ "Your aim is as flat as a deflated balloon.",
+ "Even the balloons are laughing at you.",
+ "Too much air or too little focus? Try again!",
+ "Go practice on birthday balloons first."
+];
+var gi=3,size=START,active=false,holding=false,timer=null;
+
+function cupOf(s){
+  var i=Math.round((s-BASE)/STEP);
+  return i<0?"below AA":(i>8?"above G":CUPS[i]);
+}
+function draw(){
+  var k=Math.min(1,($("stage").clientWidth||320)/380);
+  var w=size*1.45*k,h=size*1.7*k;
+  [$("b1"),$("b2")].forEach(function(b){b.style.width=w+"px";b.style.height=h+"px"});
+  $("fill").style.width=Math.min(100,size/MAX*100)+"%";
+}
+function show(id){["s1","s2"].forEach(function(x){$(x).classList.toggle("hidden",x!==id)})}
+
+$("slider").addEventListener("input",function(e){gi=+e.target.value;$("letter").textContent=CUPS[gi]});
+$("lock").addEventListener("click",function(){
+  size=START;active=true;holding=false;
+  $("b1").classList.remove("pop");$("b2").classList.remove("pop");
+  $("hint").textContent="Target: cup "+CUPS[gi]+". Hold Space or Pump, then press Stop.";
+  show("s2");draw();$("stop").focus({preventScroll:true});
+  clearInterval(timer);timer=setInterval(tick,40);
+});
+function tick(){
+  if(!active||!holding)return;
+  size+=0.9;draw();
+  if(size>MAX)finish(true);
+}
+function finish(burst){
+  if(!active)return;
+  active=false;holding=false;clearInterval(timer);
+  var win=!burst&&Math.abs(size-(BASE+gi*STEP))<=MARGIN;
+  if(burst){$("b1").classList.add("pop");$("b2").classList.add("pop")}
+  $("mt").textContent=win?"You win!":(burst?"BOOM! Too much air.":"You lose!");
+  $("mb").textContent=win
+    ?"Perfect! You nailed cup "+CUPS[gi]+"."
+    :ROASTS[Math.floor(Math.random()*ROASTS.length)]+" You guessed "+CUPS[gi]+", you pumped to "+cupOf(size)+".";
+  setTimeout(function(){$("modal").classList.add("on");$("again").focus()},burst?350:0);
+}
+
+var pb=$("pump");
+function hold(on){holding=on&&active;pb.classList.toggle("down",holding)}
+pb.addEventListener("pointerdown",function(e){e.preventDefault();hold(true)});
+["pointerup","pointerleave","pointercancel"].forEach(function(t){pb.addEventListener(t,function(){hold(false)})});
+pb.addEventListener("keydown",function(e){if(e.code==="Enter")e.preventDefault()});
+document.addEventListener("keydown",function(e){
+  if(e.code==="Space"&&!$("s2").classList.contains("hidden")&&!$("modal").classList.contains("on")){
+    e.preventDefault();hold(true);
+  }
+});
+document.addEventListener("keyup",function(e){if(e.code==="Space")hold(false)});
+$("stop").addEventListener("click",function(){finish(false)});
+$("again").addEventListener("click",function(){
+  $("modal").classList.remove("on");size=START;show("s1");$("slider").focus({preventScroll:true});
+});
+window.addEventListener("resize",draw);
+draw();
+})();
+</script>
+</body>
+</html>
